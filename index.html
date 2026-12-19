@@ -369,22 +369,52 @@ function openBuy(p){
       await loadAll();
       if(res==="taken"){alert("هذه القطعة انحجزت قبل شوي");hide();refresh();return}
       if(res==="limit"){alert("عندك 3 حجوزات بانتظار الدفع. أكمل دفعها أو انتظر 24 ساعة");btn.disabled=false;btn.textContent="احجز القطعة";return}
-      hide();refresh();payInfo(p);
+      hide();refresh();payInfo(p,{name,msg,img});
     }catch(e){
       alert("صار خطأ بالحجز، جرّب مرة ثانية");btn.disabled=false;btn.textContent="احجز القطعة";
     }
   };
   show(d);
 }
-function payInfo(p){
+function loadImg(u,cors){return new Promise((ok,no)=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=no;i.src=u})}
+async function makeCard(p,name,msg,imgUrl){
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0b1020");g.addColorStop(1,"#16224a");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.direction="rtl";x.textAlign="center";const F="system-ui,Tahoma,Arial,sans-serif";
+  x.fillStyle="#e8c872";x.font="700 54px "+F;x.fillText("قطعتي من خريطة الأردن",W/2,120);
+  const im=await loadImg(imgUrl,!imgUrl.startsWith("data:")),S=620,X=(W-S)/2,Y=190,m=Math.min(im.width,im.height);
+  x.save();x.beginPath();x.roundRect?x.roundRect(X,Y,S,S,40):x.rect(X,Y,S,S);x.clip();
+  x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,X,Y,S,S);x.restore();
+  x.fillStyle="#e8c872";x.font="700 48px "+F;x.fillText(`${R[p.g].name} · قطعة ${p.n}`,W/2,Y+S+90);
+  x.fillStyle="#fff";x.font="800 68px "+F;x.fillText(name,W/2,Y+S+190);
+  x.fillStyle="#cfd6f5";x.font="500 44px "+F;
+  let line="",y=Y+S+280;for(const w of msg.split(" ")){const t=line?line+" "+w:w;if(x.measureText(t).width>900&&line){x.fillText(line,W/2,y);y+=64;line=w}else line=t}
+  if(line)x.fillText(line,W/2,y);
+  x.fillStyle="#8d97c9";x.font="500 36px "+F;x.fillText(location.host,W/2,H-60);
+  return await new Promise(r=>c.toBlob(r,"image/png"));
+}
+async function shareBox(box,p,name,msg,imgUrl){
+  try{
+    const blob=await makeCard(p,name,msg,imgUrl),url=URL.createObjectURL(blob);
+    const file=new File([blob],"my-piece.png",{type:"image/png"});
+    const label=`${R[p.g].name} · قطعة ${p.n}`,text=`حجزت قطعتي من خريطة الأردن! ${label}`,site=location.origin;
+    box.innerHTML=`<img src="${url}" style="width:100%;border-radius:14px;margin-top:14px" alt=""><div class="note">للإنستغرام: اضغط مطولاً على الصورة واحفظها، أو اختر إنستغرام من زر المشاركة.</div>
+    <button class="btn" data-a="n">مشاركة</button><button class="btn sec" data-a="w">واتساب</button><button class="btn sec" data-a="f">فيسبوك</button>`;
+    box.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
+      if(a==="n"){if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],text:text+" "+site}).catch(()=>{});else if(navigator.share)navigator.share({text,url:site}).catch(()=>{});else alert("اضغط مطولاً على الصورة لحفظها")}
+      if(a==="w")window.open("https://wa.me/?text="+encodeURIComponent(text+" "+site),"_blank");
+      if(a==="f")window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(site),"_blank")};
+  }catch(e){box.textContent=""}
+}
+function payInfo(p,info){
   const d=document.createElement("div");
   d.innerHTML=`<h3>انحجزت القطعة لمدة 24 ساعة</h3><div class="sub">حوّل ${PRICE} دينار عبر CliQ لإكمال الحجز</div>
   <label>اسم CliQ</label><input id="al" readonly>
   <label>اكتب هالرمز بملاحظات الحوالة</label><input id="cd" readonly>
   <div class="note">بعد وصول الحوالة ومراجعة الصورة والعبارة بتظهر قطعتك على الخريطة. إذا ما وصلت الحوالة خلال 24 ساعة بترجع القطعة متاحة. صوّر هالشاشة أو احفظ الرمز.</div>
-  <button class="btn" id="ok">تم</button>`;
+  <div id="sh"></div><button class="btn sec" id="ok">تم</button>`;
   d.querySelector("#al").value=CLIQ;d.querySelector("#cd").value=p.id;
-  d.querySelector("#ok").onclick=hide;show(d);
+  d.querySelector("#ok").onclick=hide;show(d);if(info)shareBox(d.querySelector("#sh"),p,info.name,info.msg,info.img);
 }
 $("gobtn").onclick=()=>{
   const n=parseInt($("gonum").value,10);
