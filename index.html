@@ -378,19 +378,37 @@ function openBuy(p){
 }
 function loadImg(u,cors){return new Promise((ok,no)=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=no;i.src=u})}
 async function makeCard(p,name,msg,imgUrl){
-  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
-  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0b1020");g.addColorStop(1,"#16224a");x.fillStyle=g;x.fillRect(0,0,W,H);
-  x.direction="rtl";x.textAlign="center";const F="system-ui,Tahoma,Arial,sans-serif";
-  x.fillStyle="#e8c872";x.font="700 54px "+F;x.fillText("قطعتي من خريطة الأردن",W/2,120);
-  const im=await loadImg(imgUrl,!imgUrl.startsWith("data:")),S=620,X=(W-S)/2,Y=190,m=Math.min(im.width,im.height);
-  x.save();x.beginPath();x.roundRect?x.roundRect(X,Y,S,S,40):x.rect(X,Y,S,S);x.clip();
-  x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,X,Y,S,S);x.restore();
-  x.fillStyle="#e8c872";x.font="700 48px "+F;x.fillText(`${R[p.g].name} · قطعة ${p.n}`,W/2,Y+S+90);
-  x.fillStyle="#fff";x.font="800 68px "+F;x.fillText(name,W/2,Y+S+190);
-  x.fillStyle="#cfd6f5";x.font="500 44px "+F;
-  let line="",y=Y+S+280;for(const w of msg.split(" ")){const t=line?line+" "+w:w;if(x.measureText(t).width>900&&line){x.fillText(line,W/2,y);y+=64;line=w}else line=t}
-  if(line)x.fillText(line,W/2,y);
-  x.fillStyle="#8d97c9";x.font="500 36px "+F;x.fillText(location.host,W/2,H-60);
+  const CW=1080,CH=1500,MY=150,k=CW/W,c=document.createElement("canvas");c.width=CW;c.height=CH;const x=c.getContext("2d");
+  const F="system-ui,Tahoma,Arial,sans-serif";
+  x.fillStyle="#0b1020";x.fillRect(0,0,CW,CH);
+  x.direction="rtl";x.textAlign="center";x.fillStyle="#e8c872";x.font="700 54px "+F;x.fillText("قطعتي من خريطة الأردن",CW/2,100);
+  let sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><image href="${IMG}" width="${W}" height="${H}"/><rect width="${W}" height="${H}" fill="#050813" opacity=".55"/>`;
+  let mine=null;
+  R.forEach(r=>r.pieces.forEach(q=>{if(q.id===p.id)mine=q;sv+=`<path d="${q.d}" fill="${db[q.id]?"rgba(232,200,114,.3)":"none"}" stroke="rgba(255,255,255,.16)" stroke-width="1"/>`}));
+  sv+=`<path d="${mine.d}" fill="rgba(232,200,114,.95)" stroke="#fff" stroke-width="3"/></svg>`;
+  const bb=els[p.id].getBBox(),px=(bb.x+bb.width/2)*k,py=MY+(bb.y+bb.height/2)*k;
+  const u=URL.createObjectURL(new Blob([sv],{type:"image/svg+xml"}));
+  const mp=await loadImg(u,false);x.drawImage(mp,0,MY,CW,H*k);URL.revokeObjectURL(u);
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h)};
+  const bw=640,bh=250,bx=Math.max(24,Math.min(px-bw/2,CW-bw-24));
+  let above=py-74-26-bh>=MY+10,by=above?py-74-26-bh:py+34;
+  const tipX=px,tipY=above?py-74:py+4,baseY=above?by+bh:by,pxc=Math.max(bx+50,Math.min(px,bx+bw-50));
+  x.fillStyle="rgba(11,16,32,.94)";x.strokeStyle="#e8c872";x.lineWidth=3;
+  rr(bx,by,bw,bh,28);x.fill();x.stroke();
+  x.beginPath();x.moveTo(pxc-22,baseY);x.lineTo(pxc+22,baseY);x.lineTo(tipX,tipY);x.closePath();x.fillStyle="#e8c872";x.fill();
+  x.fillStyle="#e53935";x.strokeStyle="#fff";x.lineWidth=4;
+  x.beginPath();x.moveTo(px-22,py-34);x.lineTo(px+22,py-34);x.lineTo(px,py);x.closePath();x.fill();
+  x.beginPath();x.arc(px,py-48,28,0,Math.PI*2);x.fill();x.stroke();
+  x.fillStyle="#fff";x.beginPath();x.arc(px,py-48,10,0,Math.PI*2);x.fill();
+  const im=await loadImg(imgUrl,!imgUrl.startsWith("data:")),S=190,ix=bx+bw-24-S,iy=by+(bh-S)/2,m=Math.min(im.width,im.height);
+  x.save();rr(ix,iy,S,S,22);x.clip();x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,ix,iy,S,S);x.restore();
+  const tx=ix-24,tw=tx-(bx+24);x.textAlign="right";
+  x.fillStyle="#e8c872";x.font="700 26px "+F;x.fillText(`${R[p.g].name} · قطعة ${p.n}`,tx,by+60);
+  x.fillStyle="#fff";x.font="800 38px "+F;x.fillText(name.length>16?name.slice(0,15)+"…":name,tx,by+110);
+  x.fillStyle="#cfd6f5";x.font="500 28px "+F;
+  let line="",y=by+158,n=0;for(const w of msg.split(" ")){const t=line?line+" "+w:w;if(x.measureText(t).width>tw&&line){if(++n>=3){line+="…";break}x.fillText(line,tx,y);y+=40;line=w}else line=t}
+  if(line)x.fillText(line,tx,y);
+  x.textAlign="center";x.fillStyle="#8d97c9";x.font="500 36px "+F;x.fillText(location.host,CW/2,CH-50);
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
 async function shareBox(box,p,name,msg,imgUrl){
@@ -404,7 +422,13 @@ async function shareBox(box,p,name,msg,imgUrl){
       if(a==="n"){if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],text:text+" "+site}).catch(()=>{});else if(navigator.share)navigator.share({text,url:site}).catch(()=>{});else alert("اضغط مطولاً على الصورة لحفظها")}
       if(a==="w")window.open("https://wa.me/?text="+encodeURIComponent(text+" "+site),"_blank");
       if(a==="f")window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(site),"_blank")};
-  }catch(e){box.textContent=""}
+  }catch(e){
+    const text=`حجزت قطعتي من خريطة الأردن! ${R[p.g].name} · قطعة ${p.n}`,site=location.origin;
+    box.innerHTML=`<button class="btn sec" data-a="w">شارك على واتساب</button><button class="btn sec" data-a="f">شارك على فيسبوك</button>`;
+    box.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;
+      if(a==="w")window.open("https://wa.me/?text="+encodeURIComponent(text+" "+site),"_blank");
+      if(a==="f")window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(site),"_blank")};
+  }
 }
 function payInfo(p,info){
   const d=document.createElement("div");
