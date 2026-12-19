@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>الإدارة</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#eef;padding:14px;max-width:640px;margin-inline:auto}
+input,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #334;background:#141b33;color:#eef;width:100%;box-sizing:border-box;margin:5px 0}
+button{cursor:pointer;width:auto}.pri{background:#2e7d4f;border-color:#2e7d4f}.bad{background:#a33}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button{flex:1;margin:0}.tabs .on{background:#2e7d4f}
+.c{background:#141b33;border:1px solid #334;border-radius:12px;padding:12px;margin:10px 0}
+.c img{width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:8px}
+.m{color:#9ab;font-size:13px}.w{color:#fb4}
+</style></head><body>
+<div id="lg"><h2>دخول الإدارة</h2>
+<input id="em" type="email" placeholder="الإيميل" autocomplete="username">
+<input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password">
+<button class="pri" id="go">دخول</button><div id="er" class="w"></div></div>
+<div id="ap" hidden><div style="display:flex;justify-content:space-between;align-items:center"><h2>الطلبات</h2><button id="out">خروج</button></div>
+<div class="tabs"><button data-t="pending">بانتظار</button><button data-t="approved">منشورة</button><button data-t="closed">مرفوضة/منتهية</button></div>
+<div id="ls"></div></div>
+<script>
+const SB_URL="https://gjbxjuzfpoorittidjye.supabase.co",SB_KEY="sb_publishable_5H15cP6o1DDQ2n6QoUyeew_EttCvxt8";
+const PUB=SB_URL+"/storage/v1/object/public/piece-images/";
+const $=i=>document.getElementById(i);let tok=null,tab="pending",rows=[];
+const H=(j)=>{const h={apikey:SB_KEY,Authorization:"Bearer "+tok};if(j)h["Content-Type"]="application/json";return h};
+function bye(){tok=null;try{sessionStorage.removeItem("t")}catch(e){}$("ap").hidden=true;$("lg").hidden=false}
+$("go").onclick=async()=>{
+  $("er").textContent="";
+  const r=await fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("em").value.trim(),password:$("pw").value})});
+  if(!r.ok){$("er").textContent="الإيميل أو كلمة السر غلط";return}
+  tok=(await r.json()).access_token;try{sessionStorage.setItem("t",tok)}catch(e){}start()};
+$("out").onclick=bye;
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
+async function start(){$("lg").hidden=true;$("ap").hidden=false;await load()}
+async function load(){
+  const r=await fetch(SB_URL+"/rest/v1/pieces?select=*&order=created_at.desc&limit=500",{headers:H()});
+  if(r.status===401||r.status===403){bye();return}
+  rows=r.ok?await r.json():[];draw()}
+const old=x=>Date.now()-new Date(x.created_at)>864e5;
+function draw(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const L=$("ls");L.innerHTML="";
+  const f=rows.filter(x=>tab==="closed"?(x.status==="rejected"||x.status==="expired"):x.status===tab);
+  if(!f.length){L.textContent="ما في طلبات";return}
+  for(const x of f){
+    const c=document.createElement("div");c.className="c";
+    const im=document.createElement("img");im.src=x.img;c.appendChild(im);
+    const t=(a,cls)=>{const d=document.createElement("div");d.textContent=a;if(cls)d.className=cls;c.appendChild(d)};
+    t("الاسم: "+x.name);t("العبارة: "+x.msg);t("رمز القطعة (بملاحظات الحوالة): "+x.id);t("اسم المحوِّل: "+x.payer,"");
+    t(new Date(x.created_at).toLocaleString("ar-JO"),"m");
+    if(x.status==="pending"&&old(x))t("انتهت مدة الـ24 ساعة","w");
+    const bt=(l,cls,fn)=>{const b=document.createElement("button");b.textContent=l;b.className=cls||"";b.onclick=fn;c.appendChild(b);c.appendChild(document.createTextNode(" "))};
+    if(x.status==="pending"){bt("قبول","pri",()=>set(x,"approved"));bt("رفض","bad",()=>rej(x,"ارفض الطلب؟ لازم ترجّع الدينار للزبون."))}
+    if(x.status==="approved")bt("حذف (بدون إرجاع)","bad",()=>rej(x,"حذف القطعة المنشورة؟"));
+    if(x.status==="rejected"||x.status==="expired"){
+      const l=document.createElement("label");const k=document.createElement("input");k.type="checkbox";k.style.width="auto";k.checked=x.refunded;
+      k.onchange=()=>patch(x,{refunded:k.checked});l.appendChild(k);l.append(" تم الإرجاع");c.appendChild(l)}
+    L.appendChild(c)}}
+async function patch(x,b){
+  const r=await fetch(SB_URL+"/rest/v1/pieces?rid=eq."+x.rid,{method:"PATCH",headers:{...H(1),Prefer:"return=minimal"},body:JSON.stringify(b)});
+  if(!r.ok){alert("صار خطأ");return false}Object.assign(x,b);return true}
+async function set(x,s){if(await patch(x,{status:s,reviewed_at:new Date().toISOString()}))draw()}
+async function rej(x,q){
+  if(!confirm(q))return;
+  if(!await patch(x,{status:"rejected",reviewed_at:new Date().toISOString()}))return;
+  if(x.img.startsWith(PUB))fetch(SB_URL+"/storage/v1/object/piece-images/"+x.img.slice(PUB.length),{method:"DELETE",headers:H()});
+  draw()}
+try{tok=sessionStorage.getItem("t")}catch(e){}if(tok)start();
+</script></body></html>
